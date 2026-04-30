@@ -636,7 +636,7 @@ class PlantVsZombies:
                                 (mower_x + 12, mower_y - 15, 5, 25))
     
     def draw_plant_selector(self):
-        selector_y = 10
+        selector_y = SCREEN_HEIGHT - 70
         selector_height = 60
         
         start_x = 200
@@ -1123,7 +1123,10 @@ class PlantVsZombies:
         start_x = 200
         spacing = 75
         
-        if 200 <= x <= 1150 and 10 <= y <= 70:
+        selector_y_min = SCREEN_HEIGHT - 70
+        selector_y_max = SCREEN_HEIGHT - 5
+        
+        if 200 <= x <= 1150 and selector_y_min <= y <= selector_y_max:
             for i, plant_type in enumerate(plant_types):
                 px = start_x + i * spacing
                 if px > 1080:
