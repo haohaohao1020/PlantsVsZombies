@@ -4,7 +4,7 @@ from .plants import (
     CabbagePult, KernelPult, MelonPult, WinterMelon,
     TallNut, Pumpkin, Spikeweed, Spikerock, Jalapeno,
     PotatoMine, Chomper, GloomShroom, CoffeeBean, Torchwood,
-    Plantern, Blover
+    Plantern, Blover, LilyPad, TangleKelp, SeaShroom
 )
 
 __all__ = [
@@ -13,5 +13,5 @@ __all__ = [
     'CabbagePult', 'KernelPult', 'MelonPult', 'WinterMelon',
     'TallNut', 'Pumpkin', 'Spikeweed', 'Spikerock', 'Jalapeno',
     'PotatoMine', 'Chomper', 'GloomShroom', 'CoffeeBean', 'Torchwood',
-    'Plantern', 'Blover'
+    'Plantern', 'Blover', 'LilyPad', 'TangleKelp', 'SeaShroom'
 ]

@@ -1304,3 +1304,324 @@ class FireZombie(Zombie):
         surface.blit(aura_surface, (center_x - 40, center_y - 70))
         
         draw_health_bar(surface, self.x, self.y - 65, self.health, self.max_health)
+
+class DuckyTubeZombie(Zombie):
+    def __init__(self, x, y, row, animation_time):
+        super().__init__(x, y, row, animation_time)
+        self.health = 200
+        self.max_health = 200
+        self.speed = 0.4
+        self.damage = 20
+        self.is_aquatic = True
+        self.float_phase = 0
+        self.splash_particles = []
+    
+    def update(self, animation_time):
+        super().update(animation_time)
+        self.float_phase += 0.08
+        
+        if random.random() < 0.1:
+            self.splash_particles.append({
+                'offset_x': random.randint(-20, 20),
+                'offset_y': random.randint(0, 10),
+                'life': 20,
+                'size': random.randint(2, 5)
+            })
+        
+        for particle in self.splash_particles[:]:
+            particle['life'] -= 1
+            particle['offset_y'] += 0.3
+            if particle['life'] <= 0:
+                self.splash_particles.remove(particle)
+    
+    def draw(self, surface, animation_time):
+        elapsed = animation_time - self.start_time
+        float_offset = math.sin(self.float_phase) * 3
+        
+        center_x = self.x + self.animation_offset
+        center_y = self.y + float_offset
+        
+        for particle in self.splash_particles:
+            px = center_x + particle['offset_x']
+            py = center_y + 30 + particle['offset_y']
+            alpha = int(255 * (particle['life'] / 20))
+            size = particle['size']
+            s = pygame.Surface((size * 2, size * 2), pygame.SRCALPHA)
+            pygame.draw.circle(s, (*WATER_LIGHT_BLUE, alpha), (size, size), size)
+            surface.blit(s, (px - size, py - size))
+        
+        water_surface = pygame.Surface((80, 30), pygame.SRCALPHA)
+        pygame.draw.ellipse(water_surface, (*WATER_BLUE, 100), (0, 10, 80, 20))
+        surface.blit(water_surface, (center_x - 40, center_y + 10))
+        
+        pygame.draw.ellipse(surface, (255, 200, 100),
+                          (center_x - 25, center_y + 15, 50, 25))
+        pygame.draw.ellipse(surface, (255, 180, 50),
+                          (center_x - 25, center_y + 15, 50, 25), 2)
+        
+        pygame.draw.circle(surface, (255, 200, 100),
+                          (center_x - 35, center_y + 20), 8)
+        pygame.draw.circle(surface, (255, 180, 50),
+                          (center_x - 35, center_y + 20), 8, 2)
+        
+        pygame.draw.circle(surface, BLACK, (center_x - 38, center_y + 18), 2)
+        
+        body_y = center_y - 20
+        body_center_y = body_y
+        
+        self._draw_body_base(surface, center_x, body_center_y, elapsed)
+        
+        head_color = (200, 180, 160)
+        head_outline = (160, 140, 120)
+        
+        pygame.draw.ellipse(surface, head_color,
+                           (center_x - 12, body_center_y - 50, 24, 28))
+        pygame.draw.ellipse(surface, head_outline,
+                           (center_x - 12, body_center_y - 50, 24, 28), 2)
+        
+        eye_offset = math.sin(elapsed * 0.002) * 1
+        
+        pygame.draw.ellipse(surface, YELLOW,
+                           (center_x - 8 + eye_offset, body_center_y - 45, 5, 6))
+        pygame.draw.ellipse(surface, BLACK,
+                           (center_x - 7 + eye_offset, body_center_y - 44, 3, 4))
+        pygame.draw.ellipse(surface, YELLOW,
+                           (center_x + 3 + eye_offset, body_center_y - 45, 5, 6))
+        pygame.draw.ellipse(surface, BLACK,
+                           (center_x + 4 + eye_offset, body_center_y - 44, 3, 4))
+        
+        pygame.draw.polygon(surface, (60, 60, 80),
+                           [(center_x - 15, body_center_y - 45),
+                            (center_x, body_center_y - 65),
+                            (center_x + 15, body_center_y - 45)])
+        
+        if self.is_attacking:
+            pygame.draw.arc(surface, BROWN,
+                           (center_x - 8, body_center_y - 32, 16, 12),
+                           0, 3.14, 3)
+            pygame.draw.rect(surface, BROWN,
+                           (center_x - 6, body_center_y - 28, 12, 4))
+        else:
+            pygame.draw.arc(surface, BROWN,
+                           (center_x - 6, body_center_y - 35, 12, 10),
+                           0, 3.14, 2)
+        
+        draw_health_bar(surface, self.x, body_center_y - 75, self.health, self.max_health)
+
+class SnorkelZombie(Zombie):
+    def __init__(self, x, y, row, animation_time):
+        super().__init__(x, y, row, animation_time)
+        self.health = 200
+        self.max_health = 200
+        self.speed = 0.35
+        self.damage = 20
+        self.is_aquatic = True
+        self.is_submerged = True
+        self.submerge_timer = 0
+        self.submerge_interval = 5000
+        self.snorkel_phase = 0
+        self.bubble_particles = []
+    
+    def update(self, animation_time):
+        super().update(animation_time)
+        self.submerge_timer += 16
+        self.snorkel_phase += 0.05
+        
+        if self.submerge_timer >= self.submerge_interval:
+            self.is_submerged = not self.is_submerged
+            self.submerge_timer = 0
+        
+        if self.is_submerged and random.random() < 0.05:
+            self.bubble_particles.append({
+                'offset_x': random.randint(-15, 15),
+                'offset_y': random.randint(-30, 0),
+                'life': 30,
+                'size': random.randint(2, 5)
+            })
+        
+        for particle in self.bubble_particles[:]:
+            particle['life'] -= 1
+            particle['offset_y'] -= 0.8
+            particle['offset_x'] += random.uniform(-0.2, 0.2)
+            if particle['life'] <= 0:
+                self.bubble_particles.remove(particle)
+    
+    def draw(self, surface, animation_time):
+        elapsed = animation_time - self.start_time
+        
+        center_x = self.x + self.animation_offset
+        center_y = self.y
+        
+        snorkel_sway = math.sin(self.snorkel_phase) * 2
+        
+        pygame.draw.rect(surface, (100, 80, 60),
+                        (center_x + snorkel_sway, center_y - 60, 4, 80))
+        
+        pygame.draw.ellipse(surface, (150, 120, 90),
+                          (center_x - 5 + snorkel_sway, center_y - 65, 14, 10))
+        
+        if self.is_submerged:
+            for particle in self.bubble_particles:
+                px = center_x + particle['offset_x']
+                py = center_y + particle['offset_y']
+                alpha = int(255 * (particle['life'] / 30))
+                size = particle['size']
+                s = pygame.Surface((size * 2, size * 2), pygame.SRCALPHA)
+                pygame.draw.circle(s, (255, 255, 255, alpha), (size, size), size, 1)
+                surface.blit(s, (px - size, py - size))
+            
+            water_surface = pygame.Surface((80, 100), pygame.SRCALPHA)
+            pygame.draw.ellipse(water_surface, (*WATER_BLUE, 150), (0, 30, 80, 70))
+            surface.blit(water_surface, (center_x - 40, center_y - 20))
+            
+            draw_health_bar(surface, self.x, self.y - 35, self.health, self.max_health)
+        else:
+            self._draw_body_base(surface, center_x, center_y, elapsed)
+            self._draw_head_base(surface, center_x, center_y, elapsed)
+            
+            pygame.draw.polygon(surface, (60, 60, 80),
+                               [(center_x - 15, center_y - 45),
+                                (center_x, center_y - 65),
+                                (center_x + 15, center_y - 45)])
+            
+            draw_health_bar(surface, self.x, self.y - 75, self.health, self.max_health)
+
+class DolphinRiderZombie(Zombie):
+    def __init__(self, x, y, row, animation_time):
+        super().__init__(x, y, row, animation_time)
+        self.health = 200
+        self.max_health = 200
+        self.speed = 0.5
+        self.damage = 20
+        self.is_aquatic = True
+        self.can_jump_over_plants = True
+        self.dolphin_phase = 0
+        self.is_jumping = False
+        self.jump_timer = 0
+        self.jump_duration = 800
+        self.jump_height = 60
+        self.splash_particles = []
+    
+    def start_jump(self):
+        self.is_jumping = True
+        self.jump_timer = 0
+    
+    def update(self, animation_time):
+        super().update(animation_time)
+        self.dolphin_phase += 0.1
+        
+        if self.is_jumping:
+            self.jump_timer += 16
+            if self.jump_timer >= self.jump_duration:
+                self.is_jumping = False
+        
+        if random.random() < 0.08:
+            self.splash_particles.append({
+                'offset_x': random.randint(-25, 25),
+                'offset_y': random.randint(-5, 15),
+                'life': 25,
+                'size': random.randint(2, 6)
+            })
+        
+        for particle in self.splash_particles[:]:
+            particle['life'] -= 1
+            particle['offset_y'] += 0.4
+            if particle['life'] <= 0:
+                self.splash_particles.remove(particle)
+    
+    def draw(self, surface, animation_time):
+        elapsed = animation_time - self.start_time
+        
+        center_x = self.x + self.animation_offset
+        center_y = self.y
+        
+        if self.is_jumping:
+            jump_phase = self.jump_timer / self.jump_duration
+            parabola_height = -4 * jump_phase * (jump_phase - 1)
+            center_y -= self.jump_height * parabola_height
+        
+        for particle in self.splash_particles:
+            px = center_x - 40 + particle['offset_x']
+            py = center_y + 25 + particle['offset_y']
+            alpha = int(255 * (particle['life'] / 25))
+            size = particle['size']
+            s = pygame.Surface((size * 2, size * 2), pygame.SRCALPHA)
+            pygame.draw.circle(s, (*WATER_LIGHT_BLUE, alpha), (size, size), size)
+            surface.blit(s, (px - size, py - size))
+        
+        dolphin_center_y = center_y + 10
+        
+        pygame.draw.ellipse(surface, (50, 150, 200),
+                          (center_x - 35, dolphin_center_y - 10, 70, 35))
+        pygame.draw.ellipse(surface, (30, 100, 150),
+                          (center_x - 35, dolphin_center_y - 10, 70, 35), 2)
+        
+        pygame.draw.polygon(surface, (50, 150, 200), [
+            (center_x - 10, dolphin_center_y + 15),
+            (center_x - 25, dolphin_center_y + 35),
+            (center_x + 5, dolphin_center_y + 25),
+        ])
+        pygame.draw.polygon(surface, (30, 100, 150), [
+            (center_x - 10, dolphin_center_y + 15),
+            (center_x - 25, dolphin_center_y + 35),
+            (center_x + 5, dolphin_center_y + 25),
+        ], 1)
+        
+        pygame.draw.ellipse(surface, (50, 150, 200),
+                          (center_x - 30, dolphin_center_y + 20, 60, 15))
+        
+        head_x = center_x + 30
+        pygame.draw.ellipse(surface, (50, 150, 200),
+                          (head_x - 10, dolphin_center_y - 15, 25, 20))
+        pygame.draw.ellipse(surface, (30, 100, 150),
+                          (head_x - 10, dolphin_center_y - 15, 25, 20), 2)
+        
+        pygame.draw.ellipse(surface, (180, 180, 180),
+                          (head_x + 10, dolphin_center_y - 8, 15, 10))
+        
+        pygame.draw.circle(surface, BLACK, (head_x + 5, dolphin_center_y - 12), 3)
+        pygame.draw.circle(surface, WHITE, (head_x + 4, dolphin_center_y - 13), 1)
+        
+        rider_y = center_y - 40
+        
+        body_color = (120, 120, 100)
+        outline_color = (80, 80, 60)
+        
+        pygame.draw.ellipse(surface, body_color,
+                           (center_x - 12, rider_y - 10, 24, 35))
+        pygame.draw.ellipse(surface, outline_color,
+                           (center_x - 12, rider_y - 10, 24, 35), 2)
+        
+        arm_swing = math.sin(self.walk_frame * 3) * 15
+        arm_color = (100, 100, 80)
+        
+        pygame.draw.ellipse(surface, arm_color,
+                           (center_x - 22, rider_y + arm_swing, 12, 25))
+        pygame.draw.ellipse(surface, arm_color,
+                           (center_x + 10, rider_y - arm_swing, 12, 25))
+        
+        head_color = (200, 180, 160)
+        head_outline = (160, 140, 120)
+        
+        pygame.draw.ellipse(surface, head_color,
+                           (center_x - 10, rider_y - 40, 20, 24))
+        pygame.draw.ellipse(surface, head_outline,
+                           (center_x - 10, rider_y - 40, 20, 24), 2)
+        
+        eye_offset = math.sin(elapsed * 0.002) * 1
+        
+        pygame.draw.ellipse(surface, YELLOW,
+                           (center_x - 6 + eye_offset, rider_y - 35, 4, 5))
+        pygame.draw.ellipse(surface, BLACK,
+                           (center_x - 5 + eye_offset, rider_y - 34, 2, 3))
+        pygame.draw.ellipse(surface, YELLOW,
+                           (center_x + 4 + eye_offset, rider_y - 35, 4, 5))
+        pygame.draw.ellipse(surface, BLACK,
+                           (center_x + 5 + eye_offset, rider_y - 34, 2, 3))
+        
+        pygame.draw.polygon(surface, (60, 60, 80),
+                           [(center_x - 12, rider_y - 38),
+                            (center_x, rider_y - 58),
+                            (center_x + 12, rider_y - 38)])
+        
+        draw_health_bar(surface, self.x, rider_y - 65, self.health, self.max_health)

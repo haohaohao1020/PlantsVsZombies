@@ -2,6 +2,7 @@ import pygame
 import sys
 import random
 import time
+import math
 from config import *
 from entities.plants import (
     Plant, Sunflower, Peashooter, Wallnut, CherryBomb, SnowPea,
@@ -9,7 +10,7 @@ from entities.plants import (
     CabbagePult, KernelPult, MelonPult, WinterMelon,
     TallNut, Pumpkin, Spikeweed, Spikerock, Jalapeno,
     PotatoMine, Chomper, GloomShroom, CoffeeBean, Torchwood,
-    Plantern, Blover
+    Plantern, Blover, LilyPad, TangleKelp, SeaShroom
 )
 from entities.zombies import (
     Zombie, NormalZombie, ConeZombie, BucketZombie,
@@ -17,7 +18,7 @@ from entities.zombies import (
     DancingZombie, BackupDancerZombie, BalloonZombie,
     InvisibleZombie, MinerZombie, SnowmanZombie,
     CatapultZombie, Gargantuar, ImpZombie, BungeeZombie,
-    IceZombie, FireZombie
+    IceZombie, FireZombie, DuckyTubeZombie, SnorkelZombie, DolphinRiderZombie
 )
 from entities.bullets import (
     Bullet, PeaBullet, SnowPeaBullet, FirePeaBullet,
@@ -40,6 +41,10 @@ class GameState:
     VICTORY = 'victory'
     DEFEAT = 'defeat'
 
+class GameMode:
+    LAWN = 'lawn'
+    POOL = 'pool'
+
 class PlantVsZombies:
     def __init__(self):
         pygame.init()
@@ -58,6 +63,7 @@ class PlantVsZombies:
         self.running = True
         
         self.state = GameState.MENU
+        self.game_mode = GameMode.LAWN
         
         self.plants = []
         self.zombies = []
@@ -108,14 +114,43 @@ class PlantVsZombies:
         return (x, y)
     
     def spawn_sun(self, x=None, y=None):
+        is_pool_mode = self.game_mode == GameMode.POOL
+        pool_rows = POOL_ROWS if is_pool_mode else []
+        
         if x is None:
             x = random.randint(GRID_OFFSET_X, GRID_OFFSET_X + GRID_COLS * CELL_WIDTH)
             y = -50
+            
+            if is_pool_mode and pool_rows:
+                col = (x - GRID_OFFSET_X) // CELL_WIDTH
+                if 0 <= col < GRID_COLS:
+                    pass
+        else:
+            if is_pool_mode and pool_rows:
+                row = (y - GRID_OFFSET_Y + 30) // CELL_HEIGHT
+                if row in pool_rows:
+                    if y < 0:
+                        y = GRID_OFFSET_Y + POOL_TOP_GROUND_ROWS[0] * CELL_HEIGHT + CELL_HEIGHT // 2
+                        x = random.randint(GRID_OFFSET_X, GRID_OFFSET_X + GRID_COLS * CELL_WIDTH)
+        
         sun = Sun(x, y, self.animation_time)
         self.suns.append(sun)
     
     def spawn_zombie(self, zombie_type='normal'):
-        row = random.randint(0, GRID_ROWS - 1)
+        is_pool_mode = self.game_mode == GameMode.POOL
+        pool_rows = POOL_ROWS if is_pool_mode else []
+        ground_rows = [r for r in range(GRID_ROWS) if r not in pool_rows] if is_pool_mode else list(range(GRID_ROWS))
+        
+        is_aquatic_zombie = zombie_type in ['ducky', 'snorkel', 'dolphin']
+        
+        if is_pool_mode:
+            if is_aquatic_zombie:
+                row = random.choice(pool_rows) if pool_rows else random.randint(0, GRID_ROWS - 1)
+            else:
+                row = random.choice(ground_rows) if ground_rows else random.randint(0, GRID_ROWS - 1)
+        else:
+            row = random.randint(0, GRID_ROWS - 1)
+        
         x = SCREEN_WIDTH + 50
         y = GRID_OFFSET_Y + row * CELL_HEIGHT + CELL_HEIGHT // 2
         
@@ -157,6 +192,12 @@ class PlantVsZombies:
             zombie = IceZombie(x, y, row, self.animation_time)
         elif zombie_type == 'fire':
             zombie = FireZombie(x, y, row, self.animation_time)
+        elif zombie_type == 'ducky':
+            zombie = DuckyTubeZombie(x, y, row, self.animation_time)
+        elif zombie_type == 'snorkel':
+            zombie = SnorkelZombie(x, y, row, self.animation_time)
+        elif zombie_type == 'dolphin':
+            zombie = DolphinRiderZombie(x, y, row, self.animation_time)
         else:
             zombie = NormalZombie(x, y, row, self.animation_time)
         
@@ -190,6 +231,9 @@ class PlantVsZombies:
                 self.state = GameState.VICTORY
     
     def check_collisions(self):
+        is_pool_mode = self.game_mode == GameMode.POOL
+        pool_rows = POOL_ROWS if is_pool_mode else []
+        
         for bullet in self.bullets[:]:
             for zombie in self.zombies[:]:
                 if isinstance(bullet, (CabbageBullet, KernelBullet, MelonBullet)):
@@ -230,6 +274,29 @@ class PlantVsZombies:
                             pass
                         elif isinstance(zombie, InvisibleZombie) and not zombie.is_revealed:
                             pass
+                        elif is_pool_mode and zombie.row in pool_rows:
+                            if hasattr(zombie, 'is_aquatic') and zombie.is_aquatic:
+                                pass
+                            elif abs(bullet.x - zombie.x) < 40:
+                                for torchwood in [p for p in self.plants if isinstance(p, Torchwood)]:
+                                    if (abs(bullet.x - torchwood.x) < 40 and 
+                                        abs(bullet.y - torchwood.y) < 40):
+                                        if not isinstance(bullet, FirePeaBullet) and isinstance(bullet, PeaBullet):
+                                            bullet = FirePeaBullet(bullet.x, bullet.y, bullet.row)
+                                            break
+                                
+                                damage = bullet.damage
+                                if isinstance(zombie, FireZombie) and isinstance(bullet, (FirePeaBullet)):
+                                    damage = damage // 2
+                                
+                                zombie.take_damage(damage)
+                                
+                                if isinstance(bullet, SnowPeaBullet):
+                                    if not isinstance(zombie, IceZombie):
+                                        zombie.apply_slow()
+                                
+                                self.bullets.remove(bullet)
+                                break
                         elif abs(bullet.x - zombie.x) < 40:
                             for torchwood in [p for p in self.plants if isinstance(p, Torchwood)]:
                                 if (abs(bullet.x - torchwood.x) < 40 and 
@@ -375,9 +442,24 @@ class PlantVsZombies:
         for plant in self.plants[:]:
             if plant.health <= 0:
                 row, col = plant.row, plant.col
-                self.grid[row][col] = None
-                if plant in self.plants:
-                    self.plants.remove(plant)
+                
+                if isinstance(plant, LilyPad):
+                    if plant.top_plant:
+                        if plant.top_plant in self.plants:
+                            self.plants.remove(plant.top_plant)
+                        self.effects.append(DeathEffect(plant.top_plant.x, plant.top_plant.y, self.animation_time))
+                    if self.grid[row][col] is plant:
+                        self.grid[row][col] = None
+                    if plant in self.plants:
+                        self.plants.remove(plant)
+                elif hasattr(plant, 'on_lily_pad') and plant.on_lily_pad:
+                    if plant in self.plants:
+                        self.plants.remove(plant)
+                else:
+                    if self.grid[row][col] is plant:
+                        self.grid[row][col] = None
+                    if plant in self.plants:
+                        self.plants.remove(plant)
         
         for zombie in self.zombies[:]:
             if zombie.health <= 0:
@@ -589,18 +671,34 @@ class PlantVsZombies:
         self.update_wave()
     
     def draw_lawn(self):
+        is_pool_mode = self.game_mode == GameMode.POOL
+        pool_rows = POOL_ROWS if is_pool_mode else []
+        
         for row in range(GRID_ROWS):
             for col in range(GRID_COLS):
                 x = GRID_OFFSET_X + col * CELL_WIDTH
                 y = GRID_OFFSET_Y + row * CELL_HEIGHT
                 
-                if (row + col) % 2 == 0:
-                    color = GRASS_GREEN
+                if is_pool_mode and row in pool_rows:
+                    if (row + col) % 2 == 0:
+                        color = WATER_BLUE
+                    else:
+                        color = WATER_DARK_BLUE
+                    
+                    pygame.draw.rect(self.screen, color, (x, y, CELL_WIDTH, CELL_HEIGHT))
+                    pygame.draw.rect(self.screen, WATER_DARK_BLUE, (x, y, CELL_WIDTH, CELL_HEIGHT), 1)
+                    
+                    wave_offset = (self.animation_time * 0.01 + col * 0.2) % 6.28
+                    wave_y = y + CELL_HEIGHT // 2 + math.sin(wave_offset) * 3
+                    pygame.draw.circle(self.screen, WATER_LIGHT_BLUE, (x + CELL_WIDTH // 2, int(wave_y)), 4, 1)
                 else:
-                    color = GRASS_DARK
-                
-                pygame.draw.rect(self.screen, color, (x, y, CELL_WIDTH, CELL_HEIGHT))
-                pygame.draw.rect(self.screen, DARK_GREEN, (x, y, CELL_WIDTH, CELL_HEIGHT), 1)
+                    if (row + col) % 2 == 0:
+                        color = GRASS_GREEN
+                    else:
+                        color = GRASS_DARK
+                    
+                    pygame.draw.rect(self.screen, color, (x, y, CELL_WIDTH, CELL_HEIGHT))
+                    pygame.draw.rect(self.screen, DARK_GREEN, (x, y, CELL_WIDTH, CELL_HEIGHT), 1)
         
         house_rect = pygame.Rect(20, GRID_OFFSET_Y, HOUSE_WIDTH, GRID_ROWS * CELL_HEIGHT)
         pygame.draw.rect(self.screen, (210, 180, 140), house_rect)
@@ -659,7 +757,8 @@ class PlantVsZombies:
             'cabbagepult', 'kernelpult', 'melonpult', 'wintermelon',
             'tallnut', 'spikeweed', 'spikerock', 'jalapeno',
             'potatomine', 'chomper', 'gloomshroom', 'coffeebean',
-            'torchwood', 'plantern', 'blover', 'pumpkin'
+            'torchwood', 'plantern', 'blover', 'pumpkin',
+            'lilypad', 'tanglekelp', 'sea-shroom'
         ]
         
         for i, plant_type in enumerate(plant_types):
@@ -928,6 +1027,27 @@ class PlantVsZombies:
         pygame.draw.rect(self.screen, BLACK, (x + 2, y - 6, 4, 5))
         pygame.draw.rect(self.screen, BLACK, (x - 5, y + 2, 10, 4))
     
+    def draw_lilypad_preview(self, x, y):
+        pygame.draw.ellipse(self.screen, (50, 180, 50), (x - 12, y - 8, 24, 18))
+        pygame.draw.ellipse(self.screen, (30, 150, 30), (x - 12, y - 8, 24, 18), 2)
+        pygame.draw.arc(self.screen, (20, 120, 20), (x - 8, y - 5, 16, 12), 0.2, 2.9, 1)
+        pygame.draw.ellipse(self.screen, WATER_LIGHT_BLUE, (x - 8, y - 5, 16, 12), 1)
+    
+    def draw_tanglekelp_preview(self, x, y):
+        pygame.draw.ellipse(self.screen, (20, 80, 20), (x - 8, y - 5, 16, 20))
+        pygame.draw.ellipse(self.screen, (30, 120, 30), (x - 6, y - 8, 12, 8))
+        pygame.draw.ellipse(self.screen, (30, 120, 30), (x - 8, y - 3, 8, 6))
+        pygame.draw.ellipse(self.screen, (30, 120, 30), (x - 2, y - 3, 8, 6))
+        pygame.draw.rect(self.screen, (15, 60, 15), (x - 2, y + 8, 4, 8))
+    
+    def draw_sea_shroom_preview(self, x, y):
+        pygame.draw.rect(self.screen, (60, 140, 180), (x - 3, y + 2, 6, 12))
+        pygame.draw.ellipse(self.screen, (80, 160, 200), (x - 10, y - 10, 20, 15))
+        pygame.draw.ellipse(self.screen, (100, 180, 220), (x - 8, y - 8, 16, 12))
+        pygame.draw.circle(self.screen, DARK_BLUE, (x - 4, y - 6), 2)
+        pygame.draw.circle(self.screen, DARK_BLUE, (x + 3, y - 5), 2)
+        pygame.draw.circle(self.screen, DARK_BLUE, (x - 1, y - 3), 1)
+    
     def draw_game_info(self):
         info_x = 700
         info_y = 15
@@ -993,16 +1113,23 @@ class PlantVsZombies:
     def draw_menu(self):
         self.screen.fill((135, 206, 235))
         
-        title_rect = pygame.Rect(200, 100, 800, 100)
+        title_rect = pygame.Rect(200, 80, 800, 100)
         pygame.draw.rect(self.screen, (80, 50, 20), title_rect, border_radius=10)
         pygame.draw.rect(self.screen, YELLOW, title_rect, 4, border_radius=10)
         
-        draw_text(self.screen, "Plants vs. Zombies", (300, 120), YELLOW, FONT_TITLE)
+        draw_text(self.screen, "Plants vs. Zombies", (300, 100), YELLOW, FONT_TITLE)
         
-        start_rect = pygame.Rect(450, 300, 300, 80)
-        pygame.draw.rect(self.screen, GRASS_GREEN, start_rect, border_radius=10)
-        pygame.draw.rect(self.screen, DARK_GREEN, start_rect, 4, border_radius=10)
-        draw_text(self.screen, "Start Game", (520, 320), WHITE, FONT_LARGE)
+        lawn_rect = pygame.Rect(350, 250, 200, 80)
+        pygame.draw.rect(self.screen, GRASS_GREEN, lawn_rect, border_radius=10)
+        pygame.draw.rect(self.screen, DARK_GREEN, lawn_rect, 4, border_radius=10)
+        draw_text(self.screen, "Lawn", (420, 270), WHITE, FONT_LARGE)
+        draw_text(self.screen, "Classic", (400, 310), WHITE, FONT_SMALL)
+        
+        pool_rect = pygame.Rect(650, 250, 200, 80)
+        pygame.draw.rect(self.screen, WATER_BLUE, pool_rect, border_radius=10)
+        pygame.draw.rect(self.screen, WATER_DARK_BLUE, pool_rect, 4, border_radius=10)
+        draw_text(self.screen, "Pool", (720, 270), WHITE, FONT_LARGE)
+        draw_text(self.screen, "With Water", (690, 310), WHITE, FONT_SMALL)
         
         instructions = [
             "How to Play:",
@@ -1011,16 +1138,16 @@ class PlantVsZombies:
             "- Collect suns by clicking on them",
             "- Defend your house from zombies!",
             "",
-            "Plants:",
-            "- Sunflower: Produces suns (50 sun)",
-            "- Peashooter: Shoots peas (100 sun)",
-            "- Wall-nut: High health (50 sun)",
-            "- Cherry Bomb: Area explosion (150 sun)",
-            "- Snow Pea: Freezing peas (175 sun)"
+            "Pool Mode Special Rules:",
+            "- Water rows (rows 2-4) need Lily Pads first",
+            "- Aquatic zombies only move in water",
+            "- Straight shooters can't hit aquatic zombies",
+            "- Use lobbers (Cabbage-pult, etc.) or aquatic plants",
+            "- No natural suns over water - rely on Sunflowers"
         ]
         
         for i, line in enumerate(instructions):
-            draw_text(self.screen, line, (200, 420 + i * 25), BLACK, FONT_SMALL)
+            draw_text(self.screen, line, (200, 370 + i * 25), BLACK, FONT_SMALL)
     
     def draw_paused(self):
         self.draw_game()
@@ -1091,7 +1218,12 @@ class PlantVsZombies:
     
     def handle_menu_click(self, pos):
         x, y = pos
-        if 450 <= x <= 750 and 300 <= y <= 380:
+        if 350 <= x <= 550 and 250 <= y <= 330:
+            self.game_mode = GameMode.LAWN
+            self.reset_game()
+            self.state = GameState.PLAYING
+        elif 650 <= x <= 850 and 250 <= y <= 330:
+            self.game_mode = GameMode.POOL
             self.reset_game()
             self.state = GameState.PLAYING
     
@@ -1118,7 +1250,8 @@ class PlantVsZombies:
             'cabbagepult', 'kernelpult', 'melonpult', 'wintermelon',
             'tallnut', 'spikeweed', 'spikerock', 'jalapeno',
             'potatomine', 'chomper', 'gloomshroom', 'coffeebean',
-            'torchwood', 'plantern', 'blover', 'pumpkin'
+            'torchwood', 'plantern', 'blover', 'pumpkin',
+            'lilypad', 'tanglekelp', 'sea-shroom'
         ]
         start_x = 200
         spacing = 75
@@ -1212,6 +1345,14 @@ class PlantVsZombies:
                             plant_type_name = 'melonpult'
                         elif isinstance(plant, WinterMelon):
                             plant_type_name = 'wintermelon'
+                        elif isinstance(plant, LilyPad):
+                            plant_type_name = 'lilypad'
+                            if plant.top_plant:
+                                self.plants.remove(plant.top_plant)
+                        elif isinstance(plant, TangleKelp):
+                            plant_type_name = 'tanglekelp'
+                        elif isinstance(plant, SeaShroom):
+                            plant_type_name = 'sea-shroom'
                         
                         if plant_type_name:
                             refund = PLANT_COSTS[plant_type_name] // 2
@@ -1223,6 +1364,28 @@ class PlantVsZombies:
                     if self.selected_plant in PLANT_COSTS:
                         cost = PLANT_COSTS[self.selected_plant]
                         if self.sun_count >= cost:
+                            is_pool_mode = self.game_mode == GameMode.POOL
+                            pool_rows = POOL_ROWS if is_pool_mode else []
+                            is_water_row = row in pool_rows
+                            
+                            is_aquatic_plant = self.selected_plant in ['lilypad', 'tanglekelp', 'sea-shroom']
+                            is_lobber_plant = self.selected_plant in ['cabbagepult', 'kernelpult', 'melonpult', 'wintermelon']
+                            is_lily_pad = self.selected_plant == 'lilypad'
+                            
+                            if is_pool_mode:
+                                if is_water_row:
+                                    if not is_aquatic_plant:
+                                        existing_plant = self.grid[row][col]
+                                        if existing_plant is None:
+                                            return
+                                        if not isinstance(existing_plant, LilyPad):
+                                            return
+                                        if existing_plant.top_plant is not None:
+                                            return
+                                else:
+                                    if is_aquatic_plant and not is_lobber_plant:
+                                        return
+                            
                             x_center, y_center = self.get_cell_center(row, col)
                             
                             plant = None
@@ -1277,11 +1440,32 @@ class PlantVsZombies:
                                 plant = MelonPult(x_center, y_center, row, col, self.animation_time)
                             elif self.selected_plant == 'wintermelon':
                                 plant = WinterMelon(x_center, y_center, row, col, self.animation_time)
+                            elif self.selected_plant == 'lilypad':
+                                plant = LilyPad(x_center, y_center, row, col, self.animation_time)
+                            elif self.selected_plant == 'tanglekelp':
+                                plant = TangleKelp(x_center, y_center, row, col, self.animation_time)
+                            elif self.selected_plant == 'sea-shroom':
+                                plant = SeaShroom(x_center, y_center, row, col, self.animation_time)
                             
                             if plant:
                                 if self.selected_plant in ['spikeweed', 'spikerock']:
                                     if self.grid[row][col] is not None:
                                         return
+                                elif is_pool_mode and is_water_row and not is_aquatic_plant:
+                                    existing_plant = self.grid[row][col]
+                                    if existing_plant and isinstance(existing_plant, LilyPad):
+                                        if existing_plant.top_plant is None:
+                                            existing_plant.top_plant = plant
+                                            plant.x = existing_plant.x
+                                            plant.y = existing_plant.y
+                                            plant.row = existing_plant.row
+                                            plant.col = existing_plant.col
+                                            plant.on_lily_pad = True
+                                            self.plants.append(plant)
+                                            self.sun_count -= cost
+                                            self.plant_cooldowns[self.selected_plant] = PLANT_COOLDOWNS[self.selected_plant]
+                                            return
+                                    return
                                 elif self.grid[row][col] is None:
                                     pass
                                 else:

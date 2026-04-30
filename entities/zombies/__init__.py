@@ -4,7 +4,7 @@ from .zombies import (
     DancingZombie, BackupDancerZombie, BalloonZombie,
     InvisibleZombie, MinerZombie, SnowmanZombie,
     CatapultZombie, Gargantuar, ImpZombie, BungeeZombie,
-    IceZombie, FireZombie
+    IceZombie, FireZombie, DuckyTubeZombie, SnorkelZombie, DolphinRiderZombie
 )
 
 __all__ = [
@@ -13,5 +13,5 @@ __all__ = [
     'DancingZombie', 'BackupDancerZombie', 'BalloonZombie',
     'InvisibleZombie', 'MinerZombie', 'SnowmanZombie',
     'CatapultZombie', 'Gargantuar', 'ImpZombie', 'BungeeZombie',
-    'IceZombie', 'FireZombie'
+    'IceZombie', 'FireZombie', 'DuckyTubeZombie', 'SnorkelZombie', 'DolphinRiderZombie'
 ]

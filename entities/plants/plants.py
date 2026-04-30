@@ -1711,3 +1711,224 @@ class CoffeeBean(Plant):
         
         if self.health < self.max_health:
             draw_health_bar(surface, self.x, self.y - 35, self.health, self.max_health)
+
+class LilyPad(Plant):
+    def __init__(self, x, y, row, col, animation_time):
+        super().__init__(x, y, row, col, animation_time)
+        self.health = 100
+        self.max_health = 100
+        self.is_lily_pad = True
+        self.top_plant = None
+        self.bob_phase = 0
+    
+    def update(self, animation_time):
+        super().update(animation_time)
+        self.bob_phase += 0.05
+    
+    def draw(self, surface, animation_time):
+        elapsed = animation_time - self.start_time
+        bob_offset = math.sin(self.bob_phase) * 2
+        
+        center_x = self.x
+        center_y = self.y + bob_offset
+        
+        pad_radius = 35
+        
+        pygame.draw.ellipse(surface, (34, 139, 34), 
+                          (center_x - pad_radius, center_y - pad_radius // 2, 
+                           pad_radius * 2, pad_radius))
+        pygame.draw.ellipse(surface, (50, 180, 50), 
+                          (center_x - pad_radius + 3, center_y - pad_radius // 2 + 2, 
+                           pad_radius * 2 - 6, pad_radius - 4))
+        
+        pygame.draw.polygon(surface, (200, 180, 150), [
+            (center_x, center_y),
+            (center_x - 15, center_y + 15),
+            (center_x + 15, center_y + 15),
+        ])
+        
+        vein_points = [
+            (center_x, center_y - 5),
+            (center_x - 25, center_y + 5),
+            (center_x - 20, center_y - 5),
+            (center_x + 25, center_y + 5),
+            (center_x + 20, center_y - 5),
+        ]
+        
+        pygame.draw.line(surface, (30, 100, 30), 
+                        (center_x, center_y - 5), (center_x - 25, center_y + 5), 1)
+        pygame.draw.line(surface, (30, 100, 30), 
+                        (center_x, center_y - 5), (center_x + 25, center_y + 5), 1)
+        pygame.draw.line(surface, (30, 100, 30), 
+                        (center_x, center_y - 5), (center_x - 20, center_y - 5), 1)
+        pygame.draw.line(surface, (30, 100, 30), 
+                        (center_x, center_y - 5), (center_x + 20, center_y - 5), 1)
+        
+        if self.health < self.max_health:
+            draw_health_bar(surface, self.x, self.y - 25, self.health, self.max_health)
+
+class TangleKelp(Plant):
+    def __init__(self, x, y, row, col, animation_time):
+        super().__init__(x, y, row, col, animation_time)
+        self.health = 100
+        self.max_health = 100
+        self.is_aquatic = True
+        self.attack_timer = 0
+        self.attack_interval = 1000
+        self.damage = 50
+        self.range = 80
+        self.is_attacking = False
+        self.attack_animation = 0
+        self.has_used = False
+        self.kelp_phase = 0
+    
+    def can_attack(self):
+        return self.attack_timer >= self.attack_interval and not self.has_used
+    
+    def reset_attack_timer(self):
+        self.attack_timer = 0
+        self.is_attacking = True
+        self.attack_animation = 30
+        self.has_used = True
+    
+    def update(self, animation_time):
+        super().update(animation_time)
+        self.attack_timer += 16
+        self.kelp_phase += 0.03
+        if self.attack_animation > 0:
+            self.attack_animation -= 1
+        else:
+            self.is_attacking = False
+    
+    def draw(self, surface, animation_time):
+        elapsed = animation_time - self.start_time
+        
+        center_x = self.x
+        center_y = self.y
+        
+        sway_offset = math.sin(self.kelp_phase) * 5
+        
+        for i in range(5):
+            kelp_x = center_x - 20 + i * 10
+            kelp_height = 50 + math.sin(self.kelp_phase + i * 0.5) * 10
+            sway_x = sway_offset * (0.5 + i * 0.1)
+            
+            pygame.draw.ellipse(surface, (34, 100, 34),
+                              (kelp_x - 3 + sway_x, center_y + 10, 6, kelp_height))
+            pygame.draw.ellipse(surface, (50, 150, 50),
+                              (kelp_x - 1.5 + sway_x, center_y + 12, 3, kelp_height - 4))
+        
+        if self.is_attacking:
+            attack_intensity = self.attack_animation / 30
+            for i in range(8):
+                angle = (i / 8) * 6.28 + elapsed * 0.01
+                radius = 30 * (1 - attack_intensity) + 50 * attack_intensity
+                sx = center_x + math.cos(angle) * radius
+                sy = center_y + math.sin(angle) * radius
+                pygame.draw.circle(surface, (100, 200, 100), (int(sx), int(sy)), 3)
+        
+        if self.has_used:
+            s = pygame.Surface((80, 80), pygame.SRCALPHA)
+            s.fill((100, 100, 100, 100))
+            surface.blit(s, (center_x - 40, center_y - 40))
+        
+        if self.health < self.max_health:
+            draw_health_bar(surface, self.x, self.y - 40, self.health, self.max_health)
+
+class SeaShroom(Plant):
+    def __init__(self, x, y, row, col, animation_time):
+        super().__init__(x, y, row, col, animation_time)
+        self.health = 100
+        self.max_health = 100
+        self.is_aquatic = True
+        self.attack_timer = 0
+        self.attack_interval = 2000
+        self.damage = 20
+        self.range = 150
+        self.is_attacking = False
+        self.attack_animation = 0
+        self.spore_particles = []
+        self.glow_phase = 0
+    
+    def can_attack(self):
+        return self.attack_timer >= self.attack_interval
+    
+    def reset_attack_timer(self):
+        self.attack_timer = 0
+        self.is_attacking = True
+        self.attack_animation = 20
+    
+    def update(self, animation_time):
+        super().update(animation_time)
+        self.attack_timer += 16
+        self.glow_phase += 0.05
+        if self.attack_animation > 0:
+            self.attack_animation -= 1
+        else:
+            self.is_attacking = False
+        
+        if random.random() < 0.1:
+            self.spore_particles.append({
+                'offset_x': random.randint(-30, 30),
+                'offset_y': random.randint(-40, 20),
+                'life': 30,
+                'size': random.randint(2, 4)
+            })
+        
+        for particle in self.spore_particles[:]:
+            particle['life'] -= 1
+            particle['offset_y'] += 0.5
+            if particle['life'] <= 0:
+                self.spore_particles.remove(particle)
+    
+    def draw(self, surface, animation_time):
+        elapsed = animation_time - self.start_time
+        
+        center_x = self.x
+        center_y = self.y
+        
+        for particle in self.spore_particles:
+            px = center_x + particle['offset_x']
+            py = center_y + particle['offset_y']
+            alpha = int(255 * (particle['life'] / 30))
+            size = particle['size']
+            s = pygame.Surface((size * 2, size * 2), pygame.SRCALPHA)
+            pygame.draw.circle(s, (*CYAN, alpha), (size, size), size)
+            surface.blit(s, (px - size, py - size))
+        
+        glow_intensity = 0.5 + math.sin(self.glow_phase) * 0.3
+        glow_radius = 40
+        s = pygame.Surface((glow_radius * 2, glow_radius * 2), pygame.SRCALPHA)
+        pygame.draw.circle(s, (*CYAN, int(50 * glow_intensity)), (glow_radius, glow_radius), glow_radius)
+        surface.blit(s, (center_x - glow_radius, center_y - glow_radius))
+        
+        stem_height = 20
+        pygame.draw.rect(surface, (60, 40, 80), 
+                        (center_x - 4, center_y + 5, 8, stem_height))
+        
+        cap_width = 24
+        cap_height = 16
+        pygame.draw.ellipse(surface, (80, 50, 120),
+                          (center_x - cap_width // 2, center_y - cap_height, 
+                           cap_width, cap_height * 2))
+        pygame.draw.ellipse(surface, (60, 30, 100),
+                          (center_x - cap_width // 2 + 2, center_y - cap_height + 2, 
+                           cap_width - 4, cap_height * 2 - 4))
+        
+        spot_offsets = [(-8, -5), (0, -8), (8, -5), (-4, 0), (4, 0)]
+        for sx, sy in spot_offsets:
+            pygame.draw.circle(surface, (40, 20, 70), (center_x + sx, center_y + sy), 2)
+        
+        pygame.draw.ellipse(surface, (100, 70, 150),
+                          (center_x - 10, center_y - 5, 20, 10))
+        
+        if self.is_attacking:
+            spore_radius = int(self.range * (1 - self.attack_animation / 20))
+            spore_alpha = int(100 * (self.attack_animation / 20))
+            if spore_alpha > 0:
+                s2 = pygame.Surface((spore_radius * 2, spore_radius * 2), pygame.SRCALPHA)
+                pygame.draw.circle(s2, (*CYAN, spore_alpha), (spore_radius, spore_radius), spore_radius, 3)
+                surface.blit(s2, (center_x - spore_radius, center_y - spore_radius))
+        
+        if self.health < self.max_health:
+            draw_health_bar(surface, self.x, self.y - 40, self.health, self.max_health)

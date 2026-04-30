@@ -6,10 +6,21 @@ FPS = 60
 
 GRID_COLS = 9
 GRID_ROWS = 5
+POOL_GRID_ROWS = 7
 CELL_WIDTH = 80
 CELL_HEIGHT = 90
 GRID_OFFSET_X = 120
 GRID_OFFSET_Y = 80
+
+POOL_ROWS = [2, 3, 4]
+POOL_TOP_GROUND_ROWS = [0, 1]
+POOL_BOTTOM_GROUND_ROWS = [5, 6]
+
+WATER_BLUE = (64, 164, 223)
+WATER_DARK_BLUE = (41, 128, 185)
+WATER_LIGHT_BLUE = (100, 180, 240)
+POOL_TILE_GREEN = (76, 175, 80)
+POOL_TILE_DARK = (56, 142, 60)
 
 HOUSE_WIDTH = 100
 
@@ -73,6 +84,9 @@ PLANT_COSTS = {
     'torchwood': 175,
     'plantern': 25,
     'blover': 100,
+    'lilypad': 25,
+    'tanglekelp': 25,
+    'sea-shroom': 25,
 }
 
 PLANT_NAMES = {
@@ -101,6 +115,9 @@ PLANT_NAMES = {
     'torchwood': 'Torchwood',
     'plantern': 'Plantern',
     'blover': 'Blover',
+    'lilypad': 'Lily Pad',
+    'tanglekelp': 'Tangle Kelp',
+    'sea-shroom': 'Sea-shroom',
 }
 
 PLANT_COOLDOWNS = {
@@ -129,6 +146,9 @@ PLANT_COOLDOWNS = {
     'torchwood': 7500,
     'plantern': 7500,
     'blover': 50000,
+    'lilypad': 7500,
+    'tanglekelp': 30000,
+    'sea-shroom': 7500,
 }
 
 PLANT_HEALTH = {
@@ -157,6 +177,9 @@ PLANT_HEALTH = {
     'torchwood': 300,
     'plantern': 100,
     'blover': 100,
+    'lilypad': 100,
+    'tanglekelp': 100,
+    'sea-shroom': 100,
 }
 
 SUN_VALUE = 50
@@ -290,6 +313,24 @@ ZOMBIE_TYPES = {
         'is_jumping': False, 'can_fly': False, 'is_invisible': False,
         'is_miner': False, 'is_crushing': False, 'is_bungee': False,
         'ice_resist': False, 'fire_resist': True, 'burn_damage': 5, 'sun_drop': 0
+    },
+    'ducky': {
+        'health': 200, 'speed': 0.4, 'damage': 20, 'name': 'Ducky Tube Zombie',
+        'is_jumping': False, 'can_fly': False, 'is_invisible': False,
+        'is_miner': False, 'is_crushing': False, 'is_bungee': False,
+        'is_aquatic': True, 'ice_resist': False, 'fire_resist': False, 'sun_drop': 0
+    },
+    'snorkel': {
+        'health': 200, 'speed': 0.35, 'damage': 20, 'name': 'Snorkel Zombie',
+        'is_jumping': False, 'can_fly': False, 'is_invisible': False,
+        'is_miner': False, 'is_crushing': False, 'is_bungee': False,
+        'is_aquatic': True, 'is_submerged': True, 'ice_resist': False, 'fire_resist': False, 'sun_drop': 0
+    },
+    'dolphin': {
+        'health': 200, 'speed': 0.5, 'damage': 20, 'name': 'Dolphin Rider Zombie',
+        'is_jumping': False, 'can_fly': False, 'is_invisible': False,
+        'is_miner': False, 'is_crushing': False, 'is_bungee': False,
+        'is_aquatic': True, 'can_jump_over_plants': True, 'ice_resist': False, 'fire_resist': False, 'sun_drop': 0
     },
 }
 
