@@ -92,6 +92,11 @@ class PlantVsZombies:
         
         self._init_wave()
     
+    def get_current_grid_rows(self):
+        if self.game_mode == GameMode.POOL:
+            return POOL_GRID_ROWS
+        return GRID_ROWS
+    
     def _init_wave(self):
         if self.current_wave <= TOTAL_WAVES:
             config = WAVE_CONFIG[self.current_wave - 1]
@@ -104,7 +109,8 @@ class PlantVsZombies:
         x, y = pos
         col = (x - GRID_OFFSET_X) // CELL_WIDTH
         row = (y - GRID_OFFSET_Y) // CELL_HEIGHT
-        if 0 <= row < GRID_ROWS and 0 <= col < GRID_COLS:
+        current_rows = self.get_current_grid_rows()
+        if 0 <= row < current_rows and 0 <= col < GRID_COLS:
             return (row, col)
         return None
     
@@ -139,17 +145,18 @@ class PlantVsZombies:
     def spawn_zombie(self, zombie_type='normal'):
         is_pool_mode = self.game_mode == GameMode.POOL
         pool_rows = POOL_ROWS if is_pool_mode else []
-        ground_rows = [r for r in range(GRID_ROWS) if r not in pool_rows] if is_pool_mode else list(range(GRID_ROWS))
+        current_rows = self.get_current_grid_rows()
+        ground_rows = [r for r in range(current_rows) if r not in pool_rows] if is_pool_mode else list(range(current_rows))
         
         is_aquatic_zombie = zombie_type in ['ducky', 'snorkel', 'dolphin']
         
         if is_pool_mode:
             if is_aquatic_zombie:
-                row = random.choice(pool_rows) if pool_rows else random.randint(0, GRID_ROWS - 1)
+                row = random.choice(pool_rows) if pool_rows else random.randint(0, current_rows - 1)
             else:
-                row = random.choice(ground_rows) if ground_rows else random.randint(0, GRID_ROWS - 1)
+                row = random.choice(ground_rows) if ground_rows else random.randint(0, current_rows - 1)
         else:
-            row = random.randint(0, GRID_ROWS - 1)
+            row = random.randint(0, current_rows - 1)
         
         x = SCREEN_WIDTH + 50
         y = GRID_OFFSET_Y + row * CELL_HEIGHT + CELL_HEIGHT // 2
@@ -344,7 +351,8 @@ class PlantVsZombies:
                     self.effects.append(SummonEffect(zombie.x, zombie.y, self.animation_time))
                     for offset in [-1, 1]:
                         backup_row = zombie.row + offset
-                        if 0 <= backup_row < GRID_ROWS:
+                        current_rows = self.get_current_grid_rows()
+                        if 0 <= backup_row < current_rows:
                             backup = BackupDancerZombie(
                                 zombie.x + offset * 60,
                                 GRID_OFFSET_Y + backup_row * CELL_HEIGHT + CELL_HEIGHT // 2,
@@ -537,9 +545,10 @@ class PlantVsZombies:
                         self.bullets.append(bullet1)
                         self.bullets.append(bullet2)
                     elif isinstance(plant, Threepeater):
+                        current_rows = self.get_current_grid_rows()
                         for row_offset in [-1, 0, 1]:
                             target_row = plant.row + row_offset
-                            if 0 <= target_row < GRID_ROWS:
+                            if 0 <= target_row < current_rows:
                                 bullet = PeaBullet(plant.x + 30, plant.y + row_offset * 40, target_row)
                                 self.bullets.append(bullet)
                     elif isinstance(plant, GatlingPea):
@@ -673,8 +682,9 @@ class PlantVsZombies:
     def draw_lawn(self):
         is_pool_mode = self.game_mode == GameMode.POOL
         pool_rows = POOL_ROWS if is_pool_mode else []
+        current_rows = self.get_current_grid_rows()
         
-        for row in range(GRID_ROWS):
+        for row in range(current_rows):
             for col in range(GRID_COLS):
                 x = GRID_OFFSET_X + col * CELL_WIDTH
                 y = GRID_OFFSET_Y + row * CELL_HEIGHT
@@ -700,12 +710,12 @@ class PlantVsZombies:
                     pygame.draw.rect(self.screen, color, (x, y, CELL_WIDTH, CELL_HEIGHT))
                     pygame.draw.rect(self.screen, DARK_GREEN, (x, y, CELL_WIDTH, CELL_HEIGHT), 1)
         
-        house_rect = pygame.Rect(20, GRID_OFFSET_Y, HOUSE_WIDTH, GRID_ROWS * CELL_HEIGHT)
+        house_rect = pygame.Rect(20, GRID_OFFSET_Y, HOUSE_WIDTH, current_rows * CELL_HEIGHT)
         pygame.draw.rect(self.screen, (210, 180, 140), house_rect)
         pygame.draw.rect(self.screen, BROWN, house_rect, 3)
         
         door_x = 50
-        door_y = GRID_OFFSET_Y + GRID_ROWS * CELL_HEIGHT // 2 - 40
+        door_y = GRID_OFFSET_Y + current_rows * CELL_HEIGHT // 2 - 40
         pygame.draw.rect(self.screen, BROWN, (door_x, door_y, 40, 80))
         pygame.draw.circle(self.screen, YELLOW, (door_x + 35, door_y + 40), 4)
         
@@ -715,7 +725,7 @@ class PlantVsZombies:
             pygame.draw.rect(self.screen, (135, 206, 235), (window_x, window_y, 20, 25))
             pygame.draw.rect(self.screen, BROWN, (window_x, window_y, 20, 25), 2)
         
-        for row in range(GRID_ROWS):
+        for row in range(len(self.lawn_mowers)):
             if self.lawn_mowers[row]:
                 mower_x = GRID_OFFSET_X - 40
                 mower_y = GRID_OFFSET_Y + row * CELL_HEIGHT + CELL_HEIGHT // 2
@@ -734,22 +744,23 @@ class PlantVsZombies:
                                 (mower_x + 12, mower_y - 15, 5, 25))
     
     def draw_plant_selector(self):
-        selector_y = SCREEN_HEIGHT - 70
-        selector_height = 60
+        selector_y = SCREEN_HEIGHT - 130
+        selector_height = 120
         
-        start_x = 200
-        spacing = 75
+        start_x = 180
+        spacing = 55
         
-        pygame.draw.rect(self.screen, (80, 50, 20), (180, selector_y, 900, selector_height), border_radius=5)
-        pygame.draw.rect(self.screen, (120, 80, 30), (182, selector_y + 2, 896, selector_height - 4), border_radius=3)
+        pygame.draw.rect(self.screen, (80, 50, 20), (160, selector_y, 1020, selector_height), border_radius=5)
+        pygame.draw.rect(self.screen, (120, 80, 30), (162, selector_y + 2, 1016, selector_height - 4), border_radius=3)
         
-        sun_panel = pygame.Rect(20, selector_y, 150, selector_height)
+        sun_panel = pygame.Rect(20, selector_y, 130, selector_height)
         pygame.draw.rect(self.screen, (80, 50, 20), sun_panel, border_radius=5)
         pygame.draw.rect(self.screen, (255, 215, 0), sun_panel, 2, border_radius=5)
         
-        pygame.draw.circle(self.screen, SUN_YELLOW, (50, selector_y + 30), 15)
-        pygame.draw.circle(self.screen, SUN_ORANGE, (50, selector_y + 30), 12)
-        draw_text(self.screen, str(self.sun_count), (75, selector_y + 20), WHITE, FONT_MEDIUM)
+        pygame.draw.circle(self.screen, SUN_YELLOW, (50, selector_y + 40), 18)
+        pygame.draw.circle(self.screen, SUN_ORANGE, (50, selector_y + 40), 15)
+        draw_text(self.screen, str(self.sun_count), (80, selector_y + 28), WHITE, FONT_MEDIUM)
+        draw_text(self.screen, "Suns", (65, selector_y + 55), YELLOW, FONT_SMALL)
         
         plant_types = [
             'sunflower', 'peashooter', 'wallnut', 'cherrybomb', 'snowpea',
@@ -761,15 +772,17 @@ class PlantVsZombies:
             'lilypad', 'tanglekelp', 'sea-shroom'
         ]
         
+        plants_per_row = 14
         for i, plant_type in enumerate(plant_types):
             if plant_type not in PLANT_COSTS:
                 continue
-                
-            x = start_x + i * spacing
-            if x > 1050:
-                break
-                
-            rect = pygame.Rect(x, selector_y + 5, 60, 50)
+            
+            row = i // plants_per_row
+            col = i % plants_per_row
+            x = start_x + col * spacing
+            y = selector_y + 5 + row * 55
+            
+            rect = pygame.Rect(x, y, 50, 50)
             
             is_selected = self.selected_plant == plant_type
             cooldown = self.plant_cooldowns.get(plant_type, 0)
@@ -783,28 +796,42 @@ class PlantVsZombies:
             else:
                 pygame.draw.rect(self.screen, (200, 200, 200), rect, border_radius=3)
             
-            preview_x = x + 30
-            preview_y = selector_y + 25
+            preview_x = x + 25
+            preview_y = y + 22
             
-            preview_method = getattr(self, f'draw_{plant_type}_preview', None)
+            method_name = f'draw_{plant_type.replace("-", "_")}_preview'
+            preview_method = getattr(self, method_name, None)
             if preview_method:
                 preview_method(preview_x, preview_y)
             
             cost_color = RED if not can_afford else WHITE
-            draw_text(self.screen, str(PLANT_COSTS[plant_type]), (x + 18, selector_y + 48), cost_color, FONT_SMALL)
+            draw_text(self.screen, str(PLANT_COSTS[plant_type]), (x + 12, y + 42), cost_color, FONT_SMALL)
             
             if on_cooldown:
                 cooldown_ratio = cooldown / PLANT_COOLDOWNS[plant_type]
                 cooldown_height = int(50 * cooldown_ratio)
-                s = pygame.Surface((60, cooldown_height))
+                s = pygame.Surface((50, cooldown_height))
                 s.set_alpha(128)
                 s.fill(BLACK)
-                self.screen.blit(s, (x, selector_y + 5 + 50 - cooldown_height))
+                self.screen.blit(s, (x, y + 50 - cooldown_height))
         
-        shovel_x = start_x + len(plant_types) * spacing
-        if shovel_x > 1080:
-            shovel_x = 1080
-        shovel_rect = pygame.Rect(shovel_x, selector_y + 5, 60, 50)
+        shovel_row = len(plant_types) // plants_per_row
+        shovel_col = len(plant_types) % plants_per_row
+        if shovel_col == 0:
+            shovel_row -= 1
+            shovel_col = plants_per_row - 1
+        else:
+            shovel_col = min(shovel_col, plants_per_row - 1)
+        
+        shovel_x = start_x + shovel_col * spacing
+        shovel_y = selector_y + 5 + shovel_row * 55
+        
+        if shovel_x + 50 > 1150:
+            shovel_row = 1 if len(plant_types) <= plants_per_row else 2
+            shovel_x = start_x + 13 * spacing
+            shovel_y = selector_y + 5 + (shovel_row - 1) * 55
+        
+        shovel_rect = pygame.Rect(shovel_x, shovel_y, 50, 50)
         
         is_shovel_selected = self.selected_plant == 'shovel'
         
@@ -813,11 +840,11 @@ class PlantVsZombies:
         else:
             pygame.draw.rect(self.screen, (200, 200, 200), shovel_rect, border_radius=3)
         
-        shovel_preview_x = shovel_x + 30
-        shovel_preview_y = selector_y + 25
+        shovel_preview_x = shovel_x + 25
+        shovel_preview_y = shovel_y + 22
         self.draw_shovel_preview(shovel_preview_x, shovel_preview_y)
         
-        draw_text(self.screen, "Shovel", (shovel_x + 10, selector_y + 48), WHITE, FONT_SMALL)
+        draw_text(self.screen, "Shovel", (shovel_x + 8, shovel_y + 42), WHITE, FONT_SMALL)
     
     def draw_shovel_preview(self, x, y):
         pygame.draw.rect(self.screen, BROWN, (x - 3, y - 5, 6, 20))
@@ -1044,9 +1071,9 @@ class PlantVsZombies:
         pygame.draw.rect(self.screen, (60, 140, 180), (x - 3, y + 2, 6, 12))
         pygame.draw.ellipse(self.screen, (80, 160, 200), (x - 10, y - 10, 20, 15))
         pygame.draw.ellipse(self.screen, (100, 180, 220), (x - 8, y - 8, 16, 12))
-        pygame.draw.circle(self.screen, DARK_BLUE, (x - 4, y - 6), 2)
-        pygame.draw.circle(self.screen, DARK_BLUE, (x + 3, y - 5), 2)
-        pygame.draw.circle(self.screen, DARK_BLUE, (x - 1, y - 3), 1)
+        pygame.draw.circle(self.screen, (0, 0, 139), (x - 4, y - 6), 2)
+        pygame.draw.circle(self.screen, (0, 0, 139), (x + 3, y - 5), 2)
+        pygame.draw.circle(self.screen, (0, 0, 139), (x - 1, y - 3), 1)
     
     def draw_game_info(self):
         info_x = 700
@@ -1253,19 +1280,24 @@ class PlantVsZombies:
             'torchwood', 'plantern', 'blover', 'pumpkin',
             'lilypad', 'tanglekelp', 'sea-shroom'
         ]
-        start_x = 200
-        spacing = 75
+        start_x = 180
+        spacing = 55
+        plants_per_row = 14
         
-        selector_y_min = SCREEN_HEIGHT - 70
-        selector_y_max = SCREEN_HEIGHT - 5
+        selector_y_min = SCREEN_HEIGHT - 130
+        selector_y_max = SCREEN_HEIGHT - 10
         
-        if 200 <= x <= 1150 and selector_y_min <= y <= selector_y_max:
+        if 160 <= x <= 1180 and selector_y_min <= y <= selector_y_max:
             for i, plant_type in enumerate(plant_types):
-                px = start_x + i * spacing
-                if px > 1050:
-                    break
-                    
-                if px <= x <= px + 60:
+                if plant_type not in PLANT_COSTS:
+                    continue
+                
+                row = i // plants_per_row
+                col = i % plants_per_row
+                px = start_x + col * spacing
+                py = selector_y_min + 5 + row * 55
+                
+                if px <= x <= px + 50 and py <= y <= py + 50:
                     if plant_type in PLANT_COSTS:
                         if (self.sun_count >= PLANT_COSTS[plant_type] and 
                             self.plant_cooldowns.get(plant_type, 0) <= 0):
@@ -1275,10 +1307,23 @@ class PlantVsZombies:
                                 self.selected_plant = plant_type
                     return
             
-            shovel_x = start_x + len(plant_types) * spacing
-            if shovel_x > 1080:
-                shovel_x = 1080
-            if shovel_x <= x <= shovel_x + 60:
+            shovel_row = len(plant_types) // plants_per_row
+            shovel_col = len(plant_types) % plants_per_row
+            if shovel_col == 0:
+                shovel_row -= 1
+                shovel_col = plants_per_row - 1
+            else:
+                shovel_col = min(shovel_col, plants_per_row - 1)
+            
+            shovel_x = start_x + shovel_col * spacing
+            shovel_y = selector_y_min + 5 + shovel_row * 55
+            
+            if shovel_x + 50 > 1150:
+                shovel_row = 1 if len(plant_types) <= plants_per_row else 2
+                shovel_x = start_x + 13 * spacing
+                shovel_y = selector_y_min + 5 + (shovel_row - 1) * 55
+            
+            if shovel_x <= x <= shovel_x + 50 and shovel_y <= y <= shovel_y + 50:
                 if self.selected_plant == 'shovel':
                     self.selected_plant = None
                 else:
@@ -1541,12 +1586,13 @@ class PlantVsZombies:
                         self.state = GameState.MENU
     
     def reset_game(self):
+        current_rows = self.get_current_grid_rows()
         self.plants = []
         self.zombies = []
         self.bullets = []
         self.suns = []
         self.effects = []
-        self.grid = [[None for _ in range(GRID_COLS)] for _ in range(GRID_ROWS)]
+        self.grid = [[None for _ in range(GRID_COLS)] for _ in range(current_rows)]
         self.sun_count = 100
         self.score = 0
         self.current_wave = 1
@@ -1554,7 +1600,7 @@ class PlantVsZombies:
         self.plant_cooldowns = {plant_type: 0 for plant_type in PLANT_COSTS.keys()}
         self.last_sun_spawn = pygame.time.get_ticks()
         self.animation_time = 0
-        self.lawn_mowers = [True] * GRID_ROWS
+        self.lawn_mowers = [True] * current_rows
         self._init_wave()
     
     def run(self):
