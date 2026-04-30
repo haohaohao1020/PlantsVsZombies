@@ -1,6 +1,7 @@
 import pygame
 import math
-from constants import *
+import random
+from config import *
 
 class Bullet:
     def __init__(self, x, y, row):
@@ -54,7 +55,6 @@ class SnowPeaBullet(Bullet):
         super().update()
         self.rotation += 0.2
         
-        import random
         for _ in range(2):
             self.frost_particles.append({
                 'offset_x': random.randint(-15, 0),

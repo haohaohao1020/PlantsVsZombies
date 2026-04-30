@@ -1,5 +1,5 @@
 import pygame
-from constants import get_font, GREEN, YELLOW, RED, BLACK
+from config import get_font, GREEN, YELLOW, RED, BLACK
 
 def draw_text(surface, text, pos, color, font):
     if font is None:

@@ -1,7 +1,7 @@
 import pygame
 import math
 import random
-from constants import *
+from config import *
 
 class Sun:
     def __init__(self, x, y, animation_time):

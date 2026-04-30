@@ -1,7 +1,7 @@
 import pygame
 import math
 import random
-from constants import *
+from config import *
 from ui import draw_health_bar
 
 class Zombie:

@@ -1,6 +1,7 @@
 import pygame
 import math
-from constants import *
+import random
+from config import *
 from ui import draw_health_bar
 
 class Plant:
@@ -328,10 +329,8 @@ class SnowPea(Plant):
         pygame.draw.circle(surface, WHITE, (center_x + 6, center_y - 10), 6)
         pygame.draw.circle(surface, BLUE, (center_x + 8, center_y - 10), 3)
         
-        pygame.draw.circle(surface, LIGHT_BLUE if 'LIGHT_BLUE' in dir() else (173, 216, 230), 
+        pygame.draw.circle(surface, (173, 216, 230), 
                           (center_x + 5, center_y - 15), 3)
         
         if self.health < self.max_health:
             draw_health_bar(surface, self.x, self.y - 40, self.health, self.max_health)
-
-import random
