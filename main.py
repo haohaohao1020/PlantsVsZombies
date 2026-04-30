@@ -59,6 +59,8 @@ class PlantVsZombies:
         
         self.animation_time = 0
         
+        self.lawn_mowers = [True] * GRID_ROWS
+        
         self._init_wave()
     
     def _init_wave(self):
@@ -171,7 +173,13 @@ class PlantVsZombies:
         
         for zombie in self.zombies[:]:
             if zombie.x < GRID_OFFSET_X - 20:
-                self.state = GameState.DEFEAT
+                if self.lawn_mowers[zombie.row]:
+                    self.lawn_mowers[zombie.row] = False
+                    for z in self.zombies[:]:
+                        if z.row == zombie.row:
+                            z.take_damage(10000)
+                else:
+                    self.state = GameState.DEFEAT
     
     def update(self):
         current_time = pygame.time.get_ticks()
@@ -210,10 +218,12 @@ class PlantVsZombies:
             elif isinstance(plant, CherryBomb):
                 if plant.should_explode():
                     self.effects.append(ExplosionEffect(plant.x, plant.y, self.animation_time))
+                    bomb_row, bomb_col = plant.row, plant.col
                     for zombie in self.zombies[:]:
-                        dx = zombie.x - plant.x
-                        dy = zombie.y - plant.y
-                        if (dx * dx + dy * dy) < 150 * 150:
+                        z_row = zombie.row
+                        z_col = (zombie.x - GRID_OFFSET_X) // CELL_WIDTH
+                        if (bomb_row - 1 <= z_row <= bomb_row + 1 and 
+                            bomb_col - 1 <= z_col <= bomb_col + 1):
                             zombie.take_damage(1800)
                     row, col = plant.row, plant.col
                     self.grid[row][col] = None
@@ -264,6 +274,24 @@ class PlantVsZombies:
             window_y = GRID_OFFSET_Y + 30
             pygame.draw.rect(self.screen, (135, 206, 235), (window_x, window_y, 20, 25))
             pygame.draw.rect(self.screen, BROWN, (window_x, window_y, 20, 25), 2)
+        
+        for row in range(GRID_ROWS):
+            if self.lawn_mowers[row]:
+                mower_x = GRID_OFFSET_X - 40
+                mower_y = GRID_OFFSET_Y + row * CELL_HEIGHT + CELL_HEIGHT // 2
+                
+                pygame.draw.rect(self.screen, DARK_GRAY, 
+                                (mower_x - 15, mower_y - 10, 30, 25), border_radius=3)
+                pygame.draw.rect(self.screen, RED, 
+                                (mower_x - 12, mower_y - 7, 24, 8))
+                pygame.draw.rect(self.screen, GRAY, 
+                                (mower_x - 12, mower_y + 2, 24, 13))
+                
+                pygame.draw.circle(self.screen, BLACK, (mower_x - 8, mower_y + 18), 4)
+                pygame.draw.circle(self.screen, BLACK, (mower_x + 8, mower_y + 18), 4)
+                
+                pygame.draw.rect(self.screen, YELLOW, 
+                                (mower_x + 12, mower_y - 15, 5, 25))
     
     def draw_plant_selector(self):
         selector_y = 10
@@ -325,6 +353,27 @@ class PlantVsZombies:
                 s.set_alpha(128)
                 s.fill(BLACK)
                 self.screen.blit(s, (x, selector_y + 5 + 50 - cooldown_height))
+        
+        shovel_x = start_x + 5 * spacing
+        shovel_rect = pygame.Rect(shovel_x, selector_y + 5, 70, 50)
+        
+        is_shovel_selected = self.selected_plant == 'shovel'
+        
+        if is_shovel_selected:
+            pygame.draw.rect(self.screen, YELLOW, shovel_rect, border_radius=3)
+        else:
+            pygame.draw.rect(self.screen, (200, 200, 200), shovel_rect, border_radius=3)
+        
+        shovel_preview_x = shovel_x + 35
+        shovel_preview_y = selector_y + 25
+        self.draw_shovel_preview(shovel_preview_x, shovel_preview_y)
+        
+        draw_text(self.screen, "Shovel", (shovel_x + 12, selector_y + 48), WHITE, FONT_SMALL)
+    
+    def draw_shovel_preview(self, x, y):
+        pygame.draw.rect(self.screen, BROWN, (x - 3, y - 5, 6, 20))
+        pygame.draw.rect(self.screen, (150, 150, 150), (x - 10, y - 18, 20, 15))
+        pygame.draw.rect(self.screen, (100, 100, 100), (x - 10, y - 18, 20, 15), 1)
     
     def draw_sunflower_preview(self, x, y):
         for angle in range(0, 360, 45):
@@ -407,10 +456,18 @@ class PlantVsZombies:
                 x, y = self.get_cell_center(row, col)
                 s = pygame.Surface((CELL_WIDTH - 4, CELL_HEIGHT - 4))
                 s.set_alpha(128)
-                if self.grid[row][col] is None:
-                    s.fill(GREEN)
+                
+                if self.selected_plant == 'shovel':
+                    if self.grid[row][col] is not None:
+                        s.fill(GREEN)
+                    else:
+                        s.fill(RED)
                 else:
-                    s.fill(RED)
+                    if self.grid[row][col] is None:
+                        s.fill(GREEN)
+                    else:
+                        s.fill(RED)
+                
                 self.screen.blit(s, (GRID_OFFSET_X + col * CELL_WIDTH + 2, GRID_OFFSET_Y + row * CELL_HEIGHT + 2))
     
     def draw_menu(self):
@@ -535,46 +592,76 @@ class PlantVsZombies:
                 self.suns.remove(sun)
                 return
         
-        if 200 <= x <= 700 and 10 <= y <= 70:
-            plant_types = ['sunflower', 'peashooter', 'wallnut', 'cherrybomb', 'snowpea']
+        if 200 <= x <= 750 and 10 <= y <= 70:
+            plant_types = ['sunflower', 'peashooter', 'wallnut', 'cherrybomb', 'snowpea', 'shovel']
             start_x = 200
             spacing = 90
             
             for i, plant_type in enumerate(plant_types):
                 px = start_x + i * spacing
                 if px <= x <= px + 70:
-                    if (self.sun_count >= PLANT_COSTS[plant_type] and 
-                        self.plant_cooldowns.get(plant_type, 0) <= 0):
-                        if self.selected_plant == plant_type:
+                    if plant_type == 'shovel':
+                        if self.selected_plant == 'shovel':
                             self.selected_plant = None
                         else:
-                            self.selected_plant = plant_type
+                            self.selected_plant = 'shovel'
+                    else:
+                        if (self.sun_count >= PLANT_COSTS[plant_type] and 
+                            self.plant_cooldowns.get(plant_type, 0) <= 0):
+                            if self.selected_plant == plant_type:
+                                self.selected_plant = None
+                            else:
+                                self.selected_plant = plant_type
                     return
         
         if self.selected_plant:
             cell = self.get_cell_from_pos(pos)
             if cell:
                 row, col = cell
-                if self.grid[row][col] is None:
-                    cost = PLANT_COSTS[self.selected_plant]
-                    if self.sun_count >= cost:
-                        x_center, y_center = self.get_cell_center(row, col)
+                
+                if self.selected_plant == 'shovel':
+                    if self.grid[row][col] is not None:
+                        plant = self.grid[row][col]
                         
-                        if self.selected_plant == 'sunflower':
-                            plant = Sunflower(x_center, y_center, row, col, self.animation_time)
-                        elif self.selected_plant == 'peashooter':
-                            plant = Peashooter(x_center, y_center, row, col, self.animation_time)
-                        elif self.selected_plant == 'wallnut':
-                            plant = Wallnut(x_center, y_center, row, col, self.animation_time)
-                        elif self.selected_plant == 'cherrybomb':
-                            plant = CherryBomb(x_center, y_center, row, col, self.animation_time)
-                        elif self.selected_plant == 'snowpea':
-                            plant = SnowPea(x_center, y_center, row, col, self.animation_time)
+                        plant_type_name = None
+                        if isinstance(plant, Sunflower):
+                            plant_type_name = 'sunflower'
+                        elif isinstance(plant, Peashooter):
+                            plant_type_name = 'peashooter'
+                        elif isinstance(plant, Wallnut):
+                            plant_type_name = 'wallnut'
+                        elif isinstance(plant, CherryBomb):
+                            plant_type_name = 'cherrybomb'
+                        elif isinstance(plant, SnowPea):
+                            plant_type_name = 'snowpea'
                         
-                        self.plants.append(plant)
-                        self.grid[row][col] = plant
-                        self.sun_count -= cost
-                        self.plant_cooldowns[self.selected_plant] = PLANT_COOLDOWNS[self.selected_plant]
+                        if plant_type_name:
+                            refund = PLANT_COSTS[plant_type_name] // 2
+                            self.sun_count += refund
+                        
+                        self.plants.remove(plant)
+                        self.grid[row][col] = None
+                else:
+                    if self.grid[row][col] is None:
+                        cost = PLANT_COSTS[self.selected_plant]
+                        if self.sun_count >= cost:
+                            x_center, y_center = self.get_cell_center(row, col)
+                            
+                            if self.selected_plant == 'sunflower':
+                                plant = Sunflower(x_center, y_center, row, col, self.animation_time)
+                            elif self.selected_plant == 'peashooter':
+                                plant = Peashooter(x_center, y_center, row, col, self.animation_time)
+                            elif self.selected_plant == 'wallnut':
+                                plant = Wallnut(x_center, y_center, row, col, self.animation_time)
+                            elif self.selected_plant == 'cherrybomb':
+                                plant = CherryBomb(x_center, y_center, row, col, self.animation_time)
+                            elif self.selected_plant == 'snowpea':
+                                plant = SnowPea(x_center, y_center, row, col, self.animation_time)
+                            
+                            self.plants.append(plant)
+                            self.grid[row][col] = plant
+                            self.sun_count -= cost
+                            self.plant_cooldowns[self.selected_plant] = PLANT_COOLDOWNS[self.selected_plant]
     
     def handle_paused_click(self, pos):
         x, y = pos
@@ -654,6 +741,7 @@ class PlantVsZombies:
         self.plant_cooldowns = {plant_type: 0 for plant_type in PLANT_COSTS.keys()}
         self.last_sun_spawn = pygame.time.get_ticks()
         self.animation_time = 0
+        self.lawn_mowers = [True] * GRID_ROWS
         self._init_wave()
     
     def run(self):
