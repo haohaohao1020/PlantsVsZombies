@@ -1,4 +1,23 @@
-from .constants import *
+from . import constants
+from .constants import (
+    SCREEN_WIDTH, SCREEN_HEIGHT, FPS,
+    GRID_COLS, GRID_ROWS, CELL_WIDTH, CELL_HEIGHT, 
+    GRID_OFFSET_X, GRID_OFFSET_Y, HOUSE_WIDTH,
+    WHITE, BLACK, GREEN, LIGHT_GREEN, DARK_GREEN,
+    BROWN, RED, YELLOW, ORANGE, BLUE, CYAN,
+    GRAY, DARK_GRAY, LIGHT_GRAY, PINK, PURPLE,
+    GRASS_GREEN, GRASS_DARK, SUN_YELLOW, SUN_ORANGE,
+    DARK_BROWN, LIGHT_BROWN,
+    PLANT_COSTS, PLANT_NAMES, PLANT_COOLDOWNS,
+    SUN_VALUE, SUN_SPAWN_INTERVAL, SUNFLOWER_SUN_INTERVAL,
+    ZOMBIE_TYPES, WAVE_CONFIG, TOTAL_WAVES,
+    get_font, init_fonts
+)
+
+def __getattr__(name):
+    if name in ['FONT_SMALL', 'FONT_MEDIUM', 'FONT_LARGE', 'FONT_TITLE']:
+        return getattr(constants, name)
+    raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
 
 __all__ = [
     'SCREEN_WIDTH', 'SCREEN_HEIGHT', 'FPS',
@@ -13,5 +32,6 @@ __all__ = [
     'SUN_VALUE', 'SUN_SPAWN_INTERVAL', 'SUNFLOWER_SUN_INTERVAL',
     'ZOMBIE_TYPES', 'WAVE_CONFIG', 'TOTAL_WAVES',
     'get_font', 'init_fonts',
-    'FONT_SMALL', 'FONT_MEDIUM', 'FONT_LARGE', 'FONT_TITLE'
+    'FONT_SMALL', 'FONT_MEDIUM', 'FONT_LARGE', 'FONT_TITLE',
+    'constants'
 ]
