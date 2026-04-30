@@ -1118,7 +1118,7 @@ class PlantVsZombies:
             'cabbagepult', 'kernelpult', 'melonpult', 'wintermelon',
             'tallnut', 'spikeweed', 'spikerock', 'jalapeno',
             'potatomine', 'chomper', 'gloomshroom', 'coffeebean',
-            'torchwood', 'plantern', 'blover', 'pumpkin', 'shovel'
+            'torchwood', 'plantern', 'blover', 'pumpkin'
         ]
         start_x = 200
         spacing = 75
@@ -1129,24 +1129,28 @@ class PlantVsZombies:
         if 200 <= x <= 1150 and selector_y_min <= y <= selector_y_max:
             for i, plant_type in enumerate(plant_types):
                 px = start_x + i * spacing
-                if px > 1080:
-                    continue
+                if px > 1050:
+                    break
                     
                 if px <= x <= px + 60:
-                    if plant_type == 'shovel':
-                        if self.selected_plant == 'shovel':
-                            self.selected_plant = None
-                        else:
-                            self.selected_plant = 'shovel'
-                    else:
-                        if plant_type in PLANT_COSTS:
-                            if (self.sun_count >= PLANT_COSTS[plant_type] and 
-                                self.plant_cooldowns.get(plant_type, 0) <= 0):
-                                if self.selected_plant == plant_type:
-                                    self.selected_plant = None
-                                else:
-                                    self.selected_plant = plant_type
+                    if plant_type in PLANT_COSTS:
+                        if (self.sun_count >= PLANT_COSTS[plant_type] and 
+                            self.plant_cooldowns.get(plant_type, 0) <= 0):
+                            if self.selected_plant == plant_type:
+                                self.selected_plant = None
+                            else:
+                                self.selected_plant = plant_type
                     return
+            
+            shovel_x = start_x + len(plant_types) * spacing
+            if shovel_x > 1080:
+                shovel_x = 1080
+            if shovel_x <= x <= shovel_x + 60:
+                if self.selected_plant == 'shovel':
+                    self.selected_plant = None
+                else:
+                    self.selected_plant = 'shovel'
+                return
         
         if self.selected_plant:
             cell = self.get_cell_from_pos(pos)

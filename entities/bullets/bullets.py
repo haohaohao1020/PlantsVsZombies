@@ -147,21 +147,23 @@ class FirePeaBullet(Bullet):
         surface.blit(s, (center_x - 35, center_y - 5))
 
 class ProjectileBullet(Bullet):
-    def __init__(self, x, y, row, target_x, target_y):
+    def __init__(self, x, y, row, target_x=None, target_y=None):
         super().__init__(x, y, row)
         self.is_projectile = True
         self.start_x = x
         self.start_y = y
-        self.target_x = target_x
-        self.target_y = target_y
+        self.target_x = target_x if target_x is not None else (x + 400)
+        self.target_y = target_y if target_y is not None else y
         self.arc_height = 80
         self.progress = 0.0
         self.speed = 0.008
+        self.has_landed = False
     
     def update(self):
         self.progress += self.speed
         if self.progress >= 1.0:
             self.progress = 1.0
+            self.has_landed = True
         
         t = self.progress
         self.x = self.start_x + (self.target_x - self.start_x) * t
@@ -169,7 +171,7 @@ class ProjectileBullet(Bullet):
         self.y = self.start_y + (self.target_y - self.start_y) * t + arc_offset
 
 class CabbageBullet(ProjectileBullet):
-    def __init__(self, x, y, row, target_x, target_y):
+    def __init__(self, x, y, row, target_x=None, target_y=None):
         super().__init__(x, y, row, target_x, target_y)
         self.damage = 40
         self.rotation = 0
@@ -191,10 +193,14 @@ class CabbageBullet(ProjectileBullet):
         pygame.draw.rect(surface, (30, 100, 30), (center_x - 3, center_y - 18, 6, 8))
 
 class KernelBullet(ProjectileBullet):
-    def __init__(self, x, y, row, target_x, target_y):
+    def __init__(self, x, y, row, target_x=None, target_y=None, is_butter=False):
+        if isinstance(target_x, bool):
+            is_butter = target_x
+            target_x = None
+            target_y = None
         super().__init__(x, y, row, target_x, target_y)
         self.damage = 20
-        self.is_butter = False
+        self.is_butter = is_butter
         self.arc_height = 80
     
     def update(self):
@@ -216,7 +222,11 @@ class KernelBullet(ProjectileBullet):
             pygame.draw.ellipse(surface, (180, 130, 40), (center_x - 3, center_y - 2, 6, 4))
 
 class MelonBullet(ProjectileBullet):
-    def __init__(self, x, y, row, target_x, target_y, is_winter=False):
+    def __init__(self, x, y, row, target_x=None, target_y=None, is_winter=False):
+        if isinstance(target_x, bool):
+            is_winter = target_x
+            target_x = None
+            target_y = None
         super().__init__(x, y, row, target_x, target_y)
         self.damage = 80
         self.splash_damage = 40
@@ -257,7 +267,7 @@ class MelonBullet(ProjectileBullet):
             pygame.draw.line(surface, (30, 100, 30), (center_x, center_y - 24), (center_x + 6, center_y - 30), 2)
 
 class BasketballBullet(ProjectileBullet):
-    def __init__(self, x, y, row, target_x, target_y):
+    def __init__(self, x, y, row, target_x=None, target_y=None):
         super().__init__(x, y, row, target_x, target_y)
         self.damage = 300
         self.arc_height = 150
