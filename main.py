@@ -382,7 +382,7 @@ class PlantVsZombies:
         self.draw_lawn()
         
         for sun in self.suns:
-            sun.draw(self.screen)
+            sun.draw(self.screen, self.animation_time)
         
         for plant in self.plants:
             plant.draw(self.screen, self.animation_time)
